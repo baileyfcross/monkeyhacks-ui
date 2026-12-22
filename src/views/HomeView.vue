@@ -1,79 +1,76 @@
 <script setup lang="ts">
 import GameCard from '@/components/GameCard.vue'
-import SpotifyEmbed from '@/components/SpotifyEmbed.vue'
+import SiteRoller from '@/components/SiteRoller.vue'
+import TopDeals from '@/components/TopDeals.vue'
 import { games } from '@/data/games'
-
-const notes = [
-  { title: 'Maps', description: 'Built around quick match decisions.' },
-  { title: 'Site Calls', description: 'Use dice rolls to pick A, B, or Mid.' },
-  { title: 'Warmup', description: 'Small games and tools for downtime between queues.' },
-]
 </script>
 
 <template>
   <main class="page">
-    <header class="panel intro">
-      <p class="eyebrow">CS2 Utility Hub</p>
-      <h1>MonkeyHacks</h1>
-      <p class="muted">Counter-Strike 2 tools, site rollers, and small match utilities.</p>
+    <header class="panel hero">
+      <div class="intro">
+        <p class="eyebrow">MonkeyHacks</p>
+        <h1>Quick CS2 tools for you and your stack</h1>
+        <p class="muted">
+          Can't agree on a site? Roll for it. Waiting on a queue? Play a duel or hunt for a cheap
+          skin.
+        </p>
+        <div class="actions">
+          <RouterLink to="/market" class="button button-primary">Find Skin Deals</RouterLink>
+          <RouterLink to="/aim-duel" class="button">Play Aim Duel</RouterLink>
+        </div>
+      </div>
+      <SiteRoller />
     </header>
 
-    <section class="panel section" aria-labelledby="tools-title">
-      <h2 id="tools-title">Featured Tools</h2>
-      <div class="grid tools">
+    <section class="panel tools" aria-labelledby="tools-title">
+      <h2 id="tools-title">Tools and games</h2>
+      <div class="grid">
         <GameCard v-for="game in games" :key="game.route" :game="game" />
       </div>
     </section>
 
-    <section class="panel section" aria-labelledby="notes-title">
-      <h2 id="notes-title">Match Utility Notes</h2>
-      <div class="grid notes">
-        <article v-for="note in notes" :key="note.title" class="inset">
-          <h3>{{ note.title }}</h3>
-          <p class="muted">{{ note.description }}</p>
-        </article>
-      </div>
-    </section>
-
-    <section class="panel section" aria-labelledby="extras-title">
-      <h2 id="extras-title">Extras</h2>
-      <div class="grid music">
-        <SpotifyEmbed
-          title="Landmark Erick on Spotify"
-          src="https://open.spotify.com/embed/artist/5JVDnNOK4mEKtNLGKyzZAv?utm_source=generator"
-        />
-        <SpotifyEmbed
-          title="Arnie Woods on Spotify"
-          src="https://open.spotify.com/embed/album/3PPcq5UsFcxywfhj5uM0u3?utm_source=generator&theme=0"
-        />
-      </div>
-    </section>
+    <TopDeals />
   </main>
 </template>
 
 <style scoped>
-.intro {
+.hero {
   display: grid;
-  gap: 0.45rem;
-  padding: clamp(1rem, 2.6vw, 1.5rem);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem;
+  padding: clamp(1rem, 3vw, 2rem);
 }
 
-.section,
-.grid {
+.intro {
   display: grid;
   gap: 0.8rem;
 }
 
-.tools,
-.music {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+h1 {
+  font-size: clamp(1.9rem, 5vw, 3rem);
 }
 
-.notes {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.tools {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
 }
 
 @media (max-width: 760px) {
+  .hero,
   .grid {
     grid-template-columns: minmax(0, 1fr);
   }

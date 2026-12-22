@@ -7,7 +7,9 @@ defineProps<{ game: GameInfo }>()
 <template>
   <article class="inset game-card">
     <p class="label">{{ game.category }}</p>
-    <h3>{{ game.title }}</h3>
+    <h3>
+      <span aria-hidden="true">{{ game.icon }}</span> {{ game.title }}
+    </h3>
     <p class="muted">{{ game.description }}</p>
     <RouterLink :to="game.route" class="button button-primary">{{ game.buttonText }}</RouterLink>
   </article>

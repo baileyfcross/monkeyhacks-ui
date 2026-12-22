@@ -1,67 +1,102 @@
 import { describe, expect, it } from 'vitest'
 import {
-  evaluateDecision,
-  generateRound,
-  recommendBuy,
-  totalSpend,
-  winChance,
-  type PlayerDecision,
-  type RoundContext,
+  actualOdds,
+  choiceCost,
+  createMatch,
+  estimateOdds,
+  isOver,
+  likelyWeapons,
+  playRound,
+  weaponsFor,
+  type Choice,
+  type Match,
 } from '../games/aimDuel'
 
-const round: RoundContext = {
-  side: 'T',
-  previousRound: 'Won previous round',
-  playerMoney: 5000,
-  teamEconomy: 'Stable',
-  recommendedBuy: recommendBuy(5000, 'Won previous round'),
-  enemyWeapon: 'AK-47',
-  enemyArmor: false,
-  enemyPosition: 'Rotating',
-  range: 'Mid',
-  enemyBehavior: 'Jiggle peeking',
-  enemyUtility: 'Low utility threat',
-}
+const WIN = () => 0
+const LOSE = () => 0.99
 
-const decision: PlayerDecision = {
-  weapon: 'AK-47',
-  armor: true,
-  utility: 'Smoke',
-  action: 'Dry peek',
+const match: Match = {
+  round: 2,
+  side: 'T',
+  score: 1,
+  enemyScore: 0,
+  money: 5000,
+  enemyMoney: 5000,
+  losses: 0,
+  enemyLosses: 1,
+  weapon: 'Glock-18',
+  armor: false,
+  enemy: {
+    buy: 'Full buy',
+    weapon: 'AWP',
+    stance: 'Holding an angle',
+    range: 'Long',
+    hasFlash: false,
+  },
 }
+const choice: Choice = { weapon: 'AK-47', armor: true, play: 'Flash and swing' }
 
 describe('aim duel', () => {
-  it('adds up the cost of a buy', () => {
-    expect(totalSpend(decision)).toBe(4000)
-    expect(totalSpend({ ...decision, armor: false, utility: 'None' })).toBe(2700)
+  it('only charges for gear the player does not own', () => {
+    expect(choiceCost(match, choice)).toBe(4000)
+    expect(choiceCost({ ...match, weapon: 'AK-47', armor: true }, choice)).toBe(300)
+    expect(() => playRound({ ...match, money: 3999 }, choice)).toThrow('afford')
   })
 
-  it('scores a full buy with armor', () => {
-    expect(evaluateDecision(round, decision).score).toBe(9)
-    expect(winChance(round, decision)).toBeCloseTo(0.59)
+  it('offers each side its own weapons', () => {
+    expect(weaponsFor('T')).toContain('AK-47')
+    expect(weaponsFor('T')).not.toContain('M4A1-S')
+    expect(weaponsFor('CT')).toContain('AWP')
   })
 
-  it.each([
-    [1500, 'Lost previous round'],
-    [2000, 'Eco round'],
-  ] as const)('rewards saving with $%d after "%s"', (money, previousRound) => {
-    const ecoRound = {
-      ...round,
-      playerMoney: money,
-      recommendedBuy: recommendBuy(money, previousRound),
-    }
-    const save: PlayerDecision = { ...decision, weapon: 'P250', armor: false, utility: 'None' }
+  it('keeps gear after a win and loses it after a loss', () => {
+    const won = playRound(match, choice, WIN)
+    expect(won.next).toMatchObject({ score: 2, money: 4550, weapon: 'AK-47', armor: true })
 
-    expect(evaluateDecision(ecoRound, save).notes).toContain(
-      '+8% economy discipline on eco recommendation',
+    const lost = playRound(match, choice, LOSE)
+    expect(lost.next).toMatchObject({
+      enemyScore: 1,
+      money: 2400,
+      weapon: 'Glock-18',
+      armor: false,
+    })
+  })
+
+  it('pays more for each loss in a row', () => {
+    expect(playRound({ ...match, losses: 1 }, choice, LOSE).reward).toBe(1900)
+    expect(playRound({ ...match, losses: 9 }, choice, LOSE).reward).toBe(3400)
+  })
+
+  it('swaps sides and resets money at halftime', () => {
+    const { isHalftime, next } = playRound({ ...match, round: 6 }, choice, WIN)
+    expect(isHalftime).toBe(true)
+    expect(next).toMatchObject({ side: 'CT', money: 800, weapon: 'USP-S', armor: false })
+  })
+
+  it('rewards the right play for the situation', () => {
+    const odds = (play: Choice['play']) => estimateOdds(match, { ...choice, play }).chance
+    expect(odds('Molotov them out')).toBeGreaterThan(odds('Dry peek'))
+    expect(actualOdds(match, { ...choice, play: 'Smoke and close in' })).toBeGreaterThan(
+      actualOdds(match, { ...choice, play: 'Dry peek' }),
     )
   })
 
-  it('keeps the odds between 4% and 96%', () => {
+  it('finishes every match within 13 rounds with valid money and weapons', () => {
     for (let index = 0; index < 200; index += 1) {
-      const chance = winChance(generateRound(), decision)
-      expect(chance).toBeGreaterThanOrEqual(0.04)
-      expect(chance).toBeLessThanOrEqual(0.96)
+      let current = createMatch()
+      while (!isOver(current)) {
+        expect(current.money).toBeGreaterThanOrEqual(0)
+        expect(current.enemyMoney).toBeGreaterThanOrEqual(0)
+        expect(likelyWeapons(current.enemy.buy, current.side === 'T' ? 'CT' : 'T')).toContain(
+          current.enemy.weapon,
+        )
+        current = playRound(current, {
+          weapon: current.weapon,
+          armor: current.armor,
+          play: 'Hold the angle',
+        }).next
+      }
+      expect(current.score + current.enemyScore).toBeLessThanOrEqual(13)
     }
   })
 })

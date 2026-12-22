@@ -1,4 +1,5 @@
 export interface GameInfo {
+  icon: string
   title: string
   description: string
   route: string
@@ -8,31 +9,35 @@ export interface GameInfo {
 
 export const games: GameInfo[] = [
   {
+    icon: '💸',
+    title: 'Skin Deals & Prices',
+    description: 'Find skins listed below their usual sale price and build a watchlist.',
+    route: '/market',
+    category: 'Market',
+    buttonText: 'Find Deals',
+  },
+  {
+    icon: '🎯',
+    title: 'Aim Duel',
+    description: 'Read the enemy, manage your money and win a first-to-7 match.',
+    route: '/aim-duel',
+    category: 'Mini Game',
+    buttonText: 'Play Aim Duel',
+  },
+  {
+    icon: '🎲',
     title: 'CS Site Roller',
-    description: 'Roll for a site call when your group cannot decide where to go next.',
+    description: 'Let the dice pick A, B or Mid when nobody can decide.',
     route: '/diceGame',
     category: 'Utility',
     buttonText: 'Open Site Roller',
   },
   {
+    icon: '🟠',
     title: 'Plinko',
-    description: 'A small downtime mini game for between queues and warmup breaks.',
+    description: 'Drop balls between queues and see where they land.',
     route: '/plinko',
     category: 'Mini Game',
-    buttonText: 'Open Plinko',
-  },
-  {
-    title: 'Aim Duel Odds Simulator',
-    description: 'Pick a duel setup, estimate your odds, and simulate the peek result.',
-    route: '/aim-duel',
-    category: 'Mini Game',
-    buttonText: 'Open Aim Duel',
-  },
-  {
-    title: 'CS2 Skin Price Watch',
-    description: 'Read-only market snapshots for quick checks of lowest listed public prices.',
-    route: '/market',
-    category: 'Market Utility',
-    buttonText: 'Open Price Watch',
+    buttonText: 'Play Plinko',
   },
 ]
