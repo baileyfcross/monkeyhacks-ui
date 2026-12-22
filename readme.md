@@ -23,7 +23,8 @@ npm run build    # Type-check and build to dist/
 | `src/components`    | Shared components                                            |
 | `src/games`         | Game rules, separate from the UI                             |
 | `src/assets/styles` | Shared theme, panels, buttons and form fields                |
-| `api/prices`        | Azure Function that fetches and caches Skinport prices       |
+| `src/utils`         | Skin price helpers and saved browser settings                |
+| `api/prices`        | Azure Function that fetches Skinport prices and finds deals  |
 | `public`            | Static files, including the Azure routing config and sitemap |
 
 ## Adding a page

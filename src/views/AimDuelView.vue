@@ -2,79 +2,74 @@
 import { computed, ref } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
 import {
-  actions,
-  evaluateDecision,
-  generateRound,
-  totalSpend,
-  utilities,
+  ARMOR_COST,
+  BASE_ODDS,
+  ROUNDS_TO_WIN,
+  choiceCost,
+  createMatch,
+  estimateOdds,
+  isOver,
+  playRound,
+  plays,
   weapons,
-  winChance,
-  type PlayerDecision,
+  weaponsFor,
+  type Choice,
+  type Match,
+  type PlayName,
+  type RoundResult,
 } from '@/games/aimDuel'
+import { storedRef } from '@/utils/storedRef'
 
-const assessments = {
-  smart: 'Decision quality: Smart economy-aware plan for this context.',
-  risky: 'Decision quality: Playable but risky for the economy context.',
-  poor: 'Decision quality: Poor economy fit for the round situation.',
-}
-
-const round = ref(generateRound())
-const decision = ref<PlayerDecision>({
-  weapon: 'Galil',
-  armor: true,
-  utility: 'Flashbang',
-  action: 'Flash and swing',
+const playNames = Object.keys(plays) as PlayName[]
+const freshChoice = (match: Match): Choice => ({
+  weapon: match.weapon,
+  armor: match.armor,
+  play: 'Dry peek',
 })
 
-const result = ref<{ won: boolean; quality: keyof typeof assessments } | null>(null)
-const roundCount = ref(0)
-const wins = ref(0)
+const match = ref(createMatch())
+const choice = ref(freshChoice(match.value))
+const result = ref<RoundResult | null>(null)
 
-const spend = computed(() => totalSpend(decision.value))
-const evaluation = computed(() => evaluateDecision(round.value, decision.value))
-const chance = computed(() => winChance(round.value, decision.value))
+const streak = ref(0)
+const record = storedRef('aim-duel', { played: 0, won: 0, bestStreak: 0 })
 
-const roundFacts = computed(() => ({
-  Side: round.value.side,
-  'Previous round': round.value.previousRound,
-  Money: `$${round.value.playerMoney}`,
-  'Team economy': round.value.teamEconomy,
-  'Recommended buy': round.value.recommendedBuy.label,
-}))
+const cost = computed(() => choiceCost(match.value, choice.value))
+const canAfford = computed(() => cost.value <= match.value.money)
+const odds = computed(() => estimateOdds(match.value, choice.value))
+// Show the new score as soon as the duel is decided.
+const score = computed(() => result.value?.next ?? match.value)
+const matchOver = computed(() => isOver(score.value))
 
-const enemyFacts = computed(() => ({
-  Weapon: round.value.enemyWeapon,
-  Armor: round.value.enemyArmor ? 'Yes' : 'No',
-  Range: round.value.range,
-  Position: round.value.enemyPosition,
-  Behavior: round.value.enemyBehavior,
-  'Utility possibility': round.value.enemyUtility,
-}))
+const intel = computed(() => {
+  const { buy, range, stance, hasFlash } = match.value.enemy
+  return { Buy: buy, Range: range, 'What they are doing': stance, Flash: hasFlash ? 'Yes' : 'No' }
+})
 
-const stats = computed(() => ({
-  'Simulated rounds': roundCount.value,
-  Wins: wins.value,
-  'Win rate': roundCount.value ? `${Math.round((wins.value / roundCount.value) * 100)}%` : 'N/A',
-}))
+const formatMoney = (amount: number) => `$${amount.toLocaleString('en-US')}`
+const formatCost = (amount: number) => (amount ? formatMoney(amount) : 'Free')
+const formatPoints = (points: number) => (points > 0 ? `+${points}` : String(points))
 
-function newRound() {
-  round.value = generateRound()
-  result.value = null
+const isTooExpensive = (change: Partial<Choice>) =>
+  choiceCost(match.value, { ...choice.value, ...change }) > match.value.money
+
+function takeDuel() {
+  const outcome = playRound(match.value, choice.value)
+  result.value = outcome
+
+  streak.value = outcome.won ? streak.value + 1 : 0
+  record.value.bestStreak = Math.max(record.value.bestStreak, streak.value)
+
+  if (isOver(outcome.next)) {
+    record.value.played += 1
+    if (outcome.won) record.value.won += 1
+  }
 }
 
-function simulateDuel() {
-  const won = Math.random() < chance.value
-  const { score } = evaluation.value
-
-  roundCount.value += 1
-  if (won) wins.value += 1
-  result.value = { won, quality: score >= 6 ? 'smart' : score >= -4 ? 'risky' : 'poor' }
-}
-
-function resetStats() {
+function start(next: Match) {
+  match.value = next
+  choice.value = freshChoice(next)
   result.value = null
-  roundCount.value = 0
-  wins.value = 0
 }
 </script>
 
@@ -82,162 +77,317 @@ function resetStats() {
   <main class="page">
     <PageHeader
       eyebrow="CS2 Mini Game"
-      title="Aim Duel Odds Simulator"
-      description="Enemy context is randomized each round. Build your buy and action from economy context, then simulate the duel."
+      title="Aim Duel"
+      :description="`Read the enemy, buy smart and pick your play. First to ${ROUNDS_TO_WIN} rounds wins, and your money carries over.`"
     />
 
-    <section class="panel setup" aria-label="Duel setup">
-      <div class="inset facts">
-        <h2 class="label">Round context</h2>
-        <p v-for="(value, name) in roundFacts" :key="name">
-          <span class="muted">{{ name }}:</span> {{ value }}
-        </p>
-        <button type="button" class="button" @click="newRound">Generate New Round</button>
+    <section class="panel scoreboard" aria-label="Scoreboard">
+      <div>
+        <p class="label">You ({{ match.side }})</p>
+        <p class="score">{{ score.score }}</p>
       </div>
-
-      <div class="inset facts">
-        <h2 class="label">Enemy setup</h2>
-        <p v-for="(value, name) in enemyFacts" :key="name">
-          <span class="muted">{{ name }}:</span> {{ value }}
-        </p>
+      <div>
+        <p class="label">Round {{ match.round }}</p>
+        <p class="money">{{ formatMoney(match.money) }}</p>
       </div>
-
-      <label class="field">
-        Your buy this round
-        <select v-model="decision.weapon">
-          <option v-for="weapon in weapons" :key="weapon">{{ weapon }}</option>
-        </select>
-      </label>
-
-      <label class="field">
-        Utility bought
-        <select v-model="decision.utility">
-          <option v-for="utility in utilities" :key="utility">{{ utility }}</option>
-        </select>
-      </label>
-
-      <label class="field">
-        Duel action
-        <select v-model="decision.action">
-          <option v-for="action in actions" :key="action">{{ action }}</option>
-        </select>
-      </label>
-
-      <label class="inset armor">
-        <input v-model="decision.armor" type="checkbox" />
-        Bought armor
-      </label>
+      <div>
+        <p class="label">Enemy ({{ match.side === 'T' ? 'CT' : 'T' }})</p>
+        <p class="score">{{ score.enemyScore }}</p>
+      </div>
     </section>
 
-    <section class="panel results" aria-label="Duel result">
-      <div>
-        <h2 class="label">Estimated win odds</h2>
-        <p class="odds">{{ Math.round(chance * 100) }}%</p>
-        <div role="status">
-          <template v-if="result">
-            <p :class="result.won ? 'smart' : 'poor'">
-              Outcome: You {{ result.won ? 'won' : 'lost' }} the duel.
-            </p>
-            <p :class="result.quality">{{ assessments[result.quality] }}</p>
-          </template>
-          <p v-else class="muted">Choose your buy and action, then simulate the duel.</p>
-        </div>
-      </div>
-
-      <div class="actions">
-        <button type="button" class="button button-primary" @click="simulateDuel">
-          Simulate Duel
-        </button>
-        <button type="button" class="button" @click="resetStats">Reset Stats</button>
-      </div>
-
-      <div class="stats">
-        <div v-for="(value, name) in stats" :key="name" class="inset">
+    <section class="panel section" aria-labelledby="intel-title">
+      <h2 id="intel-title">Enemy intel</h2>
+      <div class="intel">
+        <div v-for="(value, name) in intel" :key="name" class="inset">
           <p class="label">{{ name }}</p>
-          <p class="stat-value">{{ value }}</p>
+          <p class="intel-value">{{ value }}</p>
         </div>
       </div>
+    </section>
 
-      <div>
-        <h2 class="label">Decision and context impact</h2>
-        <p><span class="muted">Total spend:</span> ${{ spend }} / ${{ round.playerMoney }}</p>
-        <ul class="muted">
-          <li v-for="note in evaluation.notes" :key="note">{{ note }}</li>
+    <section v-if="result" class="panel section result" role="status">
+      <h2 :class="result.won ? 'good' : 'bad'">
+        <template v-if="matchOver">{{ result.won ? 'You won the match!' : 'Match lost' }}</template>
+        <template v-else>{{ result.won ? 'You won the duel' : 'You lost the duel' }}</template>
+      </h2>
+      <p>
+        They had the <strong>{{ result.enemyWeapon }}</strong
+        >, which made your real odds <strong>{{ Math.round(result.odds * 100) }}%</strong>.
+      </p>
+      <p v-if="matchOver" class="muted">
+        Final score {{ score.score }}–{{ score.enemyScore }}. You've won {{ record.won }} of
+        {{ record.played }} {{ record.played === 1 ? 'match' : 'matches' }}.
+      </p>
+      <p v-else-if="result.isHalftime" class="muted">
+        Halftime! You're now {{ result.next.side }}, and both sides are back to
+        {{ formatMoney(result.next.money) }}.
+      </p>
+      <p v-else class="muted">
+        You earned {{ formatMoney(result.reward) }}
+        {{ result.won ? 'and kept your gear' : 'but lost your gear' }}.
+      </p>
+      <button
+        v-if="matchOver"
+        type="button"
+        class="button button-primary"
+        @click="start(createMatch())"
+      >
+        Play Again
+      </button>
+      <button v-else type="button" class="button button-primary" @click="start(result.next)">
+        Next Round
+      </button>
+    </section>
+
+    <template v-else>
+      <section class="panel section" aria-labelledby="buy-title">
+        <h2 id="buy-title">1. Buy</h2>
+        <div class="options weapons" role="radiogroup" aria-labelledby="buy-title">
+          <label
+            v-for="name in weaponsFor(match.side)"
+            :key="name"
+            class="inset option"
+            :class="{ disabled: isTooExpensive({ weapon: name }) }"
+          >
+            <input
+              v-model="choice.weapon"
+              type="radio"
+              name="weapon"
+              class="visually-hidden"
+              :value="name"
+              :disabled="isTooExpensive({ weapon: name })"
+            />
+            <span class="option-title">{{ name }}</span>
+            <span class="muted">
+              {{ name === match.weapon ? 'Owned' : formatCost(weapons[name].cost) }}
+            </span>
+            <span class="muted small">
+              Power at {{ match.enemy.range.toLowerCase() }}:
+              {{ weapons[name].power[match.enemy.range] }}
+            </span>
+          </label>
+        </div>
+        <label
+          class="inset option armor"
+          :class="{ disabled: !choice.armor && isTooExpensive({ armor: true }) }"
+        >
+          <input
+            v-model="choice.armor"
+            type="checkbox"
+            :disabled="match.armor || (!choice.armor && isTooExpensive({ armor: true }))"
+          />
+          <span class="option-title">Armor</span>
+          <span class="muted">{{ match.armor ? 'Owned' : formatMoney(ARMOR_COST) }}</span>
+        </label>
+      </section>
+
+      <section class="panel section" aria-labelledby="play-title">
+        <h2 id="play-title">2. Pick your play</h2>
+        <div class="options" role="radiogroup" aria-labelledby="play-title">
+          <label
+            v-for="name in playNames"
+            :key="name"
+            class="inset option"
+            :class="{ disabled: isTooExpensive({ play: name }) }"
+          >
+            <input
+              v-model="choice.play"
+              type="radio"
+              name="play"
+              class="visually-hidden"
+              :value="name"
+              :disabled="isTooExpensive({ play: name })"
+            />
+            <span class="option-title">{{ name }}</span>
+            <span class="muted">{{ formatCost(plays[name].cost) }}</span>
+            <span class="muted small">{{ plays[name].description }}</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel duel" aria-labelledby="odds-title">
+        <div>
+          <h2 id="odds-title" class="label">Estimated odds</h2>
+          <p class="odds">{{ Math.round(odds.chance * 100) }}%</p>
+          <p class="muted">Spending {{ formatMoney(cost) }} of {{ formatMoney(match.money) }}</p>
+        </div>
+        <ul>
+          <li><span class="muted">Even matchup</span> {{ BASE_ODDS }}</li>
+          <li v-for="{ label, points } in odds.modifiers" :key="label">
+            <span class="muted">{{ label }}</span>
+            <span :class="{ good: points > 0, bad: points < 0 }">{{ formatPoints(points) }}</span>
+          </li>
         </ul>
-      </div>
+        <button
+          type="button"
+          class="button button-primary duel-button"
+          :disabled="!canAfford"
+          @click="takeDuel"
+        >
+          Take the Duel
+        </button>
+      </section>
+    </template>
+
+    <section class="panel stats" aria-label="Your record">
+      <p><span class="muted">Win streak:</span> {{ streak }}</p>
+      <p><span class="muted">Best streak:</span> {{ record.bestStreak }}</p>
+      <p><span class="muted">Matches won:</span> {{ record.won }} of {{ record.played }}</p>
     </section>
   </main>
 </template>
 
 <style scoped>
-.setup {
+.section {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.8rem;
 }
 
-.facts {
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  text-align: center;
+}
+
+.score {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.money {
+  color: var(--accent);
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.intel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.intel-value,
+.option-title {
+  font-weight: 700;
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.weapons {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.option {
   display: grid;
   align-content: start;
-  gap: 0.35rem;
+  position: relative;
+  cursor: pointer;
+}
+
+.option:hover {
+  border-color: var(--accent-line);
+}
+
+.option:has(input:checked) {
+  border-color: var(--accent);
+  background: rgba(244, 164, 96, 0.12);
+}
+
+.option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.option.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .armor {
   display: flex;
   align-items: center;
-  align-self: end;
-  gap: 0.55rem;
-  padding: 0.55rem 0.65rem;
+  gap: 0.6rem;
+  width: fit-content;
 }
 
-.results {
+.small {
+  font-size: 0.8rem;
+}
+
+.duel {
   display: grid;
-  gap: 0.85rem;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.5rem;
 }
 
 .odds {
-  font-size: 2rem;
-  font-weight: 700;
   color: var(--accent);
-}
-
-.smart {
-  color: var(--good);
-}
-
-.risky {
-  color: var(--warn);
-}
-
-.poor {
-  color: var(--bad);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.55rem;
-}
-
-.stat-value {
-  font-size: 1.1rem;
-  font-weight: 700;
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 ul {
-  margin: 0.45rem 0 0;
-  padding-left: 1rem;
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.88rem;
+  list-style: none;
 }
 
-@media (max-width: 700px) {
-  .setup {
+li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.duel-button {
+  padding: 0.9rem 1.4rem;
+  font-size: 1rem;
+}
+
+.result {
+  justify-items: center;
+  padding: 1.5rem 1rem;
+  text-align: center;
+}
+
+.result h2 {
+  font-size: 1.6rem;
+}
+
+.good {
+  color: var(--good);
+}
+
+.bad {
+  color: var(--bad);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+}
+
+@media (max-width: 760px) {
+  .intel,
+  .options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .duel {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
   }
 }
 </style>

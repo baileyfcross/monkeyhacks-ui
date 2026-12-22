@@ -1,17 +1,20 @@
 export interface SkinPrice {
-  marketHashName: string
-  displayName: string
-  weapon?: string
-  wear?: string
-  lowestPrice: number | null
-  quantity?: number
-  marketUrl?: string
-  lastUpdated: string
+  name: string
+  /** Tells apart items that share a name, such as Doppler phases. */
+  version?: string
+  price: number
+  /** Typical recent sale price. Missing when too few have sold to tell. */
+  usual?: number
+  /** Sales in the last 30 days. */
+  sold?: number
+  quantity: number
+  /** Item page on Skinport, relative to skinport.com/item/. */
+  page?: string
+  deal?: boolean
 }
 
-export interface SkinPricesApiResponse {
+export interface SkinPricesResponse {
   items: SkinPrice[]
-  lastUpdated: string
-  stale: boolean
+  updatedAt: string
   error?: string
 }
