@@ -9,7 +9,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 const pricesFunction = createRequire(import.meta.url)('./api/prices/index.js')
 
 const pricesMiddleware: Connect.NextHandleFunction = async (req, res, next) => {
-  const url = new URL(req.url ?? '/', 'http://localhost')
+  const url = new URL(`http://localhost${req.url}`)
   if (req.method !== 'GET' || url.pathname !== '/api/prices') {
     next()
     return
