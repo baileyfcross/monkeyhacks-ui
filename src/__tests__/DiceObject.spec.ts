@@ -1,74 +1,54 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DiceObject from '../components/DiceObject.vue'
 
-describe('DiceObject.vue', () => {
-  let wrapper: ReturnType<typeof mount>
-
+describe('DiceObject', () => {
   beforeEach(() => {
-    wrapper = mount(DiceObject)
-  })
-
-  it('renders with initial value of 1', () => {
-    expect(wrapper.text()).toContain('1')
-  })
-
-  it('has clickable dice element', () => {
-    const diceElement = wrapper.find('.diceobject')
-    expect(diceElement.exists()).toBe(true)
-  })
-
-  it('renders dice value in paragraph', () => {
-    const paragraph = wrapper.find('p')
-    expect(paragraph.exists()).toBe(true)
-    expect(paragraph.text()).toContain('1')
-  })
-
-  it('updates displayed value when clicked', async () => {
     vi.useFakeTimers()
+  })
 
-    const diceElement = wrapper.find('.diceobject')
-    await diceElement.trigger('click')
-
-    // Fast-forward through the rolling animation
-    vi.advanceTimersByTime(2000)
-    await wrapper.vm.$nextTick()
-
-    const value = parseInt(wrapper.find('p').text())
-    expect(value).toBeGreaterThanOrEqual(1)
-    expect(value).toBeLessThanOrEqual(6)
-
+  afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
-  it('generates dice values between 1 and 6', async () => {
-    vi.useFakeTimers()
-
-    const values = new Set<number>()
-    const diceElement = wrapper.find('.diceobject')
-
-    // Perform multiple rolls
-    for (let i = 0; i < 5; i++) {
-      await diceElement.trigger('click')
-      vi.advanceTimersByTime(2000)
-      await wrapper.vm.$nextTick()
-
-      const value = parseInt(wrapper.find('p').text())
-      values.add(value)
-
-      // All values should be valid
-      expect(value).toBeGreaterThanOrEqual(1)
-      expect(value).toBeLessThanOrEqual(6)
-    }
-
-    // Should generate some variety (at least 1 value across 5 rolls)
-    expect(values.size).toBeGreaterThanOrEqual(1)
-
-    vi.useRealTimers()
+  it('starts on 1', () => {
+    expect(mount(DiceObject).find('.die-value').text()).toBe('1')
   })
 
-  it('dice element has correct CSS class', () => {
-    const diceElement = wrapper.find('.diceobject')
-    expect(diceElement.classes()).toContain('diceobject')
+  it.each([
+    [0, 1],
+    [0.999, 6],
+  ])('maps random value %d to face %d', async (random, face) => {
+    vi.spyOn(Math, 'random').mockReturnValue(random)
+    const wrapper = mount(DiceObject)
+
+    await wrapper.trigger('click')
+    expect(wrapper.vm.isRolling).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(wrapper.vm.isRolling).toBe(false)
+    expect(wrapper.find('.die-value').text()).toBe(String(face))
+  })
+
+  it('restarts the roll when clicked again', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0) // Rolls last 800ms.
+    const wrapper = mount(DiceObject)
+
+    await wrapper.trigger('click')
+    await vi.advanceTimersByTimeAsync(500)
+    await wrapper.trigger('click')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.vm.isRolling).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.vm.isRolling).toBe(false)
+  })
+
+  it('stops its timers when removed', async () => {
+    const wrapper = mount(DiceObject)
+    await wrapper.trigger('click')
+    wrapper.unmount()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

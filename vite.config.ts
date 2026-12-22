@@ -1,29 +1,23 @@
+import { createRequire } from 'node:module'
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig } from 'vite'
+import { defineConfig, type Connect } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
-import { getSkinPrices } from './server/skinPriceService'
 
-function createApiMiddleware() {
-  return async (req: { method?: string; url?: string }, res: {
-    setHeader: (name: string, value: string) => void
-    end: (body: string) => void
-    statusCode: number
-  }, next: () => void) => {
-    const requestUrl = req.url ?? ''
-    const { pathname } = new URL(requestUrl, 'http://localhost')
+// Runs the deployed Azure function locally, so dev and preview serve the same /api/prices.
+const pricesFunction = createRequire(import.meta.url)('./api/prices/index.js')
 
-    if (req.method !== 'GET' || pathname !== '/api/skins/prices') {
-      next()
-      return
-    }
-
-    const { statusCode, payload } = await getSkinPrices()
-    res.statusCode = statusCode
-    res.setHeader('Content-Type', 'application/json; charset=utf-8')
-    res.end(JSON.stringify(payload))
+const pricesMiddleware: Connect.NextHandleFunction = async (req, res, next) => {
+  if (req.method !== 'GET' || req.url?.split('?')[0] !== '/api/prices') {
+    next()
+    return
   }
+
+  const context = { log: console, res: { status: 200, headers: {}, body: {} } }
+  await pricesFunction(context)
+  res.writeHead(context.res.status, context.res.headers)
+  res.end(JSON.stringify(context.res.body))
 }
 
 // https://vite.dev/config/
@@ -32,18 +26,18 @@ export default defineConfig({
     vue(),
     vueDevTools(),
     {
-      name: 'monkeyhacks-skins-api',
+      name: 'monkeyhacks-prices-api',
       configureServer(server) {
-        server.middlewares.use(createApiMiddleware())
+        server.middlewares.use(pricesMiddleware)
       },
       configurePreviewServer(server) {
-        server.middlewares.use(createApiMiddleware())
+        server.middlewares.use(pricesMiddleware)
       },
     },
   ],
   resolve: {
     alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url))
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
 })
