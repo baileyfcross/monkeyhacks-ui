@@ -10,6 +10,12 @@ declare module 'vue-router' {
   }
 }
 
+// Some browsers still remember an old redirect that opened the site at "//".
+const { pathname, search, hash } = window.location
+if (pathname.includes('//')) {
+  window.history.replaceState(null, '', pathname.replace(/\/{2,}/g, '/') + search + hash)
+}
+
 // New pages also need an entry in public/staticwebapp.config.json and public/sitemap.xml.
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
