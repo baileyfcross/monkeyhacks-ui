@@ -1,54 +1,37 @@
-# monkeyhacks-ui
+# MonkeyHacks
 
-This template should help get you started developing with Vue 3 in Vite.
+Counter-Strike 2 tools and mini games, live at [www.monkeyhacks.com](https://www.monkeyhacks.com).
+Built with Vue 3, TypeScript and Vite, and hosted on Azure Static Web Apps.
 
-## Recommended IDE Setup
+## Development
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Recommended Browser Setup
-
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd) 
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+Requires Node 20.19+ or 22.12+.
 
 ```sh
 npm install
+npm run dev      # Local site, including /api/prices
+npm test         # Unit tests
+npm run lint     # Lint and auto-fix
+npm run build    # Type-check and build to dist/
 ```
 
-### Compile and Hot-Reload for Development
+## Layout
 
-```sh
-npm run dev
-```
+| Path                | Contents                                                     |
+| ------------------- | ------------------------------------------------------------ |
+| `src/views`         | One component per page                                       |
+| `src/components`    | Shared components                                            |
+| `src/games`         | Game rules, separate from the UI                             |
+| `src/assets/styles` | Shared theme, panels, buttons and form fields                |
+| `api/prices`        | Azure Function that fetches and caches Skinport prices       |
+| `public`            | Static files, including the Azure routing config and sitemap |
 
-### Type-Check, Compile and Minify for Production
+## Adding a page
 
-```sh
-npm run build
-```
+1. Add the route in `src/router/index.ts` and a card in `src/data/games.ts`.
+2. Add the path to `public/staticwebapp.config.json` and `public/sitemap.xml`.
+   Azure returns a 404 for any path missing from its config, and a test checks both files.
 
-### Run Unit Tests with [Vitest](https://vitest.dev/)
+## Deployment
 
-```sh
-npm run test:unit
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+Pushing to `production` deploys the site through GitHub Actions.
