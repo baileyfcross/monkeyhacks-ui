@@ -22,6 +22,7 @@ npm run build    # Type-check and build to dist/
 | `src/views`         | One component per page                                       |
 | `src/components`    | Shared components                                            |
 | `src/games`         | Game rules, separate from the UI                             |
+| `src/scene`         | 3D Mission Control scene on the home page                    |
 | `src/assets/styles` | Shared theme, panels, buttons and form fields                |
 | `src/utils`         | Skin price helpers and saved browser settings                |
 | `api/prices`        | Azure Function that fetches Skinport prices and finds deals  |

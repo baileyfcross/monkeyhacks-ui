@@ -297,7 +297,7 @@ function start(next: Match) {
 
 .option:has(input:checked) {
   border-color: var(--accent);
-  background: rgba(244, 164, 96, 0.12);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
 .option:has(input:focus-visible) {

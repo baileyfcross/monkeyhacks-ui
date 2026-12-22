@@ -1,29 +1,25 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import DiceObject from '@/components/DiceObject.vue'
+import { siteFor, type Site } from '@/games/siteRoller'
 
-// Each call has a 12 in 36 chance.
-const A_TOTALS = [2, 3, 5, 6]
-const B_TOTALS = [4, 7, 10]
+const calls: Record<Site, string> = {
+  A: 'Go to A site',
+  B: 'Go to B site',
+  Mid: 'Go to Mid',
+}
 
-const firstDie = ref<InstanceType<typeof DiceObject> | null>(null)
-const secondDie = ref<InstanceType<typeof DiceObject> | null>(null)
-const hasRolled = ref(false)
+const firstDie = useTemplateRef('firstDie')
+const secondDie = useTemplateRef('secondDie')
+const result = ref('Ready to roll')
 
 const isRolling = computed(() => Boolean(firstDie.value?.isRolling || secondDie.value?.isRolling))
 
-const result = computed(() => {
-  if (isRolling.value) return 'Rolling...'
-  if (!hasRolled.value) return 'Ready to roll'
-
-  const total = (firstDie.value?.value ?? 0) + (secondDie.value?.value ?? 0)
-  if (A_TOTALS.includes(total)) return 'Go to A site'
-  if (B_TOTALS.includes(total)) return 'Go to B site'
-  return 'Go to Mid'
-})
-
-watch(isRolling, () => {
-  hasRolled.value = true
+// Either die can also be rolled on its own, so follow the dice rather than the button.
+watch(isRolling, (rolling) => {
+  result.value = rolling
+    ? 'Rolling...'
+    : calls[siteFor([firstDie.value!.value, secondDie.value!.value])]
 })
 
 function rollBoth() {
