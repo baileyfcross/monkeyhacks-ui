@@ -9,13 +9,14 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 const pricesFunction = createRequire(import.meta.url)('./api/prices/index.js')
 
 const pricesMiddleware: Connect.NextHandleFunction = async (req, res, next) => {
-  if (req.method !== 'GET' || req.url?.split('?')[0] !== '/api/prices') {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  if (req.method !== 'GET' || url.pathname !== '/api/prices') {
     next()
     return
   }
 
   const context = { log: console, res: { status: 200, headers: {}, body: {} } }
-  await pricesFunction(context)
+  await pricesFunction(context, { query: Object.fromEntries(url.searchParams) })
   res.writeHead(context.res.status, context.res.headers)
   res.end(JSON.stringify(context.res.body))
 }

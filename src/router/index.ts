@@ -22,16 +22,20 @@ const router = createRouter({
       path: '/aim-duel',
       name: 'aim-duel',
       component: () => import('@/views/AimDuelView.vue'),
-      meta: { title: 'Aim Duel Odds Simulator' },
+      meta: { title: 'Aim Duel' },
     },
     {
       path: '/market',
       name: 'market',
       component: () => import('@/views/MarketView.vue'),
-      meta: { title: 'CS2 Skin Price Watch' },
+      meta: { title: 'CS2 Skin Deals & Prices' },
     },
   ],
-  scrollBehavior: (_to, _from, savedPosition) => savedPosition ?? { top: 0 },
+  scrollBehavior(to, from, savedPosition) {
+    // Switching tabs within a page only changes the query, so keep the scroll position.
+    if (to.path === from.path) return false
+    return savedPosition ?? { top: 0 }
+  },
 })
 
 router.afterEach((to) => {
