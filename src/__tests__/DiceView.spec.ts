@@ -1,95 +1,40 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DiceView from '../views/DiceView.vue'
 
-describe('DiceView.vue', () => {
-  let wrapper: ReturnType<typeof mount>
+const mountView = () => mount(DiceView, { global: { stubs: { RouterLink: true } } })
 
-  beforeEach(async () => {
-    wrapper = mount(DiceView, {
-      global: {
-        stubs: {
-          RouterLink: true,
-        },
-      },
-    })
-  })
-
-  it('renders the dice roller page', () => {
-    expect(wrapper.text()).toContain('🎲')
-  })
-
-  it('renders two DiceObject components', () => {
-    const diceElements = wrapper.findAll('.diceobject')
-    expect(diceElements).toHaveLength(2)
-  })
-
-  it('renders the sum box', () => {
-    const sumBox = wrapper.find('.sum-box')
-    expect(sumBox.exists()).toBe(true)
-  })
-
-  it('shows initial sum text', () => {
-    const sumBox = wrapper.find('.sum-box')
-    expect(sumBox.text()).toContain('Result')
-  })
-
-  it('displays "Rolling..." initially or during roll', async () => {
+describe('DiceView', () => {
+  beforeEach(() => {
     vi.useFakeTimers()
+  })
 
-    // Trigger roll
-    const buttons = wrapper.findAll('button')
-    if (buttons.length > 0) {
-      const rollButton = buttons[0]!
-      await rollButton.trigger('click')
-      await wrapper.vm.$nextTick()
-
-      // During rolling, should show "Rolling..."
-      expect(wrapper.text()).toContain('Rolling')
-    }
-
+  afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
-  it('displays numeric sum after rolling completes', async () => {
-    vi.useFakeTimers()
-
-    // Trigger roll
-    const buttons = wrapper.findAll('button')
-    if (buttons.length > 0) {
-      const rollButton = buttons[0]!
-      await rollButton.trigger('click')
-
-      // Fast-forward through rolling animation
-      vi.advanceTimersByTime(2000)
-      await wrapper.vm.$nextTick()
-
-      // After rolling, should show a message or text in sum-box
-      const sumBox = wrapper.find('.sum-box')
-      expect(sumBox.exists()).toBe(true)
-      expect(sumBox.text().length).toBeGreaterThan(0)
-    }
-
-    vi.useRealTimers()
+  it('starts with two dice and no call', () => {
+    const wrapper = mountView()
+    expect(wrapper.findAll('.die')).toHaveLength(2)
+    expect(wrapper.find('.result').text()).toBe('Ready to roll')
   })
 
-  it('has three-column layout', () => {
-    const threeColumn = wrapper.find('.dice-three-column')
-    expect(threeColumn.exists()).toBe(true)
-  })
+  it.each([
+    [1, 'Go to A site'],
+    [2, 'Go to B site'],
+    [3, 'Go to A site'],
+    [4, 'Go to Mid'],
+    [5, 'Go to B site'],
+    [6, 'Go to Mid'],
+  ])('calls the site when both dice land on %d', async (face, call) => {
+    vi.spyOn(Math, 'random').mockReturnValue((face - 1) / 6 + 0.01)
+    const wrapper = mountView()
 
-  it('has dice text section', () => {
-    const diceText = wrapper.find('.dice-text')
-    expect(diceText.exists()).toBe(true)
-  })
+    await wrapper.find('.roll-button').trigger('click')
+    expect(wrapper.find('.result').text()).toBe('Rolling...')
 
-  it('has sum column', () => {
-    const sumColumn = wrapper.find('.sum-column')
-    expect(sumColumn.exists()).toBe(true)
-  })
-
-  it('has Roll Dice button', () => {
-    const buttons = wrapper.findAll('button')
-    expect(buttons.length).toBeGreaterThan(0)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(wrapper.find('.result').text()).toBe(call)
   })
 })
