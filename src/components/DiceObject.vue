@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
+import { rollDie } from '@/games/siteRoller'
 
 const value = ref(1)
 const isRolling = ref(false)
@@ -8,7 +9,7 @@ let spinTimer: ReturnType<typeof setInterval> | undefined
 let stopTimer: ReturnType<typeof setTimeout> | undefined
 
 function randomize() {
-  value.value = Math.floor(Math.random() * 6) + 1
+  value.value = rollDie()
 }
 
 function clearTimers() {
